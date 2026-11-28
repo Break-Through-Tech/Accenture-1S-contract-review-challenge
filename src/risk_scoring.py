@@ -100,11 +100,11 @@ RULES = [
         rule_id="LOL_CAP_PRESENT",
         category="cap on liability",
         pattern=(
-            r"\baggregate liability.{0,120}"
+            r"\bliability.{0,120}"
             r"(?:shall not exceed|will not exceed|is limited to)\b"
         ),
         points=-15,
-        rationale="A defined aggregate liability cap appears to be present.",
+        rationale="A defined liability cap appears to be present.",
     ),
     RiskRule(
         rule_id="LOL_CONSEQUENTIAL_ALLOWED",
@@ -207,7 +207,7 @@ RULES = [
         rule_id="ASSIGN_REASONABLE_CONSENT",
         category="anti-assignment",
         pattern=(
-            r"\bnot unreasonably withheld"
+            r"\b(?:not unreasonably withheld|reasonably)"
             r"(?:,? conditioned)?(?:,? or delayed)?\b"
         ),
         points=-10,
@@ -226,7 +226,7 @@ RULES = [
     RiskRule(
         rule_id="ASSIGN_CHANGE_CONTROL",
         category="anti-assignment",
-        pattern=r"\bchange (?:in|of) control.{0,80}deemed.{0,30}assignment\b",
+        pattern=r"\bchange (?:in|of) control.{0,120}assign\b",
         points=20,
         rationale="A change of control may be treated as an assignment.",
     ),
@@ -244,7 +244,7 @@ RULES = [
         category="change of control",
         pattern=(
             r"\bchange (?:in|of) control.{0,140}"
-            r"(?:prior written consent|approval)\b"
+            r"(?:(?:prior written )?consent|approval)\b"
         ),
         points=25,
         rationale="A change of control may require prior consent.",
@@ -274,7 +274,7 @@ RULES = [
     RiskRule(
         rule_id="RENEW_AUTOMATIC",
         category="renewal term",
-        pattern=r"\b(?:automatically renew|automatic renewal)\b",
+        pattern=r"\b(?:automatic(?:ally)? renew(?:al)?)\b",
         points=15,
         rationale="The agreement renews automatically.",
     ),
@@ -303,8 +303,8 @@ RULES = [
         rule_id="RENEW_MUTUAL_AGREEMENT",
         category="renewal term",
         pattern=(
-            r"\brenew.{0,100}"
-            r"(?:mutual written agreement|agreement of both parties)\b"
+            r"\b(?:renew)?.{0,100}"
+            r"(?:mutual .{0,30} agreement|agreement of both parties)\b"
         ),
         points=-15,
         rationale="Renewal appears to require affirmative mutual agreement.",
@@ -316,7 +316,7 @@ RULES = [
         category="exclusivity",
         pattern=(
             r"\b(?:exclusive(?:ly)?|"
-            r"sole (?:supplier|provider|distributor|vendor))\b"
+            r"sole (?:supplier|provider|distributor|vendor)?)\b"
         ),
         points=15,
         rationale="An exclusivity obligation appears to be present.",
@@ -337,7 +337,7 @@ RULES = [
         category="exclusivity",
         pattern=(
             r"\bexclusive.{0,160}"
-            r"(?:after|following).{0,40}termination\b"
+            r"(?:after|following|post).{0,40}terminat(?:e|ion)\b"
         ),
         points=25,
         rationale="The exclusivity restriction may continue after termination.",
@@ -418,7 +418,7 @@ RULES = [
     RiskRule(
         rule_id="LD_PRESENT",
         category="liquidated damages",
-        pattern=r"\bliquidated damages\b",
+        pattern=r"\bliquidated damage\b",
         points=10,
         rationale="The agreement contains liquidated damages.",
     ),
@@ -427,8 +427,8 @@ RULES = [
         category="liquidated damages",
         pattern=(
             r"\bliquidated damages.{0,180}"
-            r"in addition to.{0,100}"
-            r"(?:other remedies|other damages|any other remedy)\b"
+            r"(?:in addition to|plus|and).{0,100}"
+            r"(?:other remedies|other damages|any other remedy)?\b"
         ),
         points=20,
         rationale="Liquidated damages may be cumulative with other remedies.",
@@ -438,7 +438,7 @@ RULES = [
         category="liquidated damages",
         pattern=(
             r"\bliquidated damages.{0,180}"
-            r"(?:sole and exclusive remedy|exclusive remedy)\b"
+            r"(?:sole|exclusive|only)\b"
         ),
         points=-15,
         rationale="Liquidated damages appear to be the exclusive remedy.",
@@ -448,7 +448,7 @@ RULES = [
         category="liquidated damages",
         pattern=(
             r"\bliquidated damages.{0,180}"
-            r"(?:not subject to|excluded from|outside).{0,80}"
+            r"(?:not subject to|excluded from|outside)?.{0,80}"
             r"(?:liability cap|limitation of liability)\b"
         ),
         points=25,
@@ -485,7 +485,7 @@ def add_hit(
     rule_id: str,
     points: float,
     rationale: str,
-    matched_text: str | None,
+    matched_text: str | None = None,
 ) -> None:
     hits.append(
         RuleHit(
@@ -587,7 +587,7 @@ def extract_jurisdiction(text: str) -> str | None:
 def extract_features(
     category: str,
     evidence: str,
-    supplied_features: dict[str, Any] | None,
+    supplied_features: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """
     Automatically extracts simple numerical/text features, while allowing
@@ -976,8 +976,8 @@ def score_clause(
     category: str,
     evidence: str,
     probability: float,
-    features: dict[str, Any] | None,
-    policy: dict[str, Any] | None,
+    features: dict[str, Any] | None = None,
+    policy: dict[str, Any] | None = None,
     confirmation_threshold: float = 0.70,
 ) -> ClauseRiskResult:
     """
