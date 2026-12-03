@@ -34,7 +34,6 @@ class ClauseRiskResult:
     risk_level: str
     rule_hits: list[dict]
     needs_confirmation: bool
-    extracted_features: dict[str, Any]
 
 
 # -------------------------------------------------------------------
@@ -496,478 +495,6 @@ def add_hit(
         )
     )
 
-
-# -------------------------------------------------------------------
-# Feature extraction
-# -------------------------------------------------------------------
-
-def extract_notice_days(text: str) -> int | None:
-    patterns = [
-        r"\bat least\s+(\d+)\s*days['’]?\s+(?:prior\s+)?(?:written\s+)?notice\b",
-        r"\bnot less than\s+(\d+)\s*days['’]?\s+(?:prior\s+)?(?:written\s+)?notice\b",
-        r"\b(\d+)\s*days['’]?\s+(?:prior|advance)\s+(?:written\s+)?notice\b",
-        r"\bupon\s+(\d+)\s*days['’]?\s+(?:written\s+)?notice\b",
-    ]
-
-    for pattern in patterns:
-        match = re.search(pattern, text, flags=re.IGNORECASE | re.DOTALL)
-        if match:
-            return int(match.group(1))
-
-    return None
-
-
-def extract_duration_months(text: str) -> int | None:
-    year_match = re.search(
-        r"\b(?:period|term) of\s+(\d+)\s*years?\b",
-        text,
-        flags=re.IGNORECASE,
-    )
-    if year_match:
-        return int(year_match.group(1)) * 12
-
-    month_match = re.search(
-        r"\b(?:period|term) of\s+(\d+)\s*months?\b",
-        text,
-        flags=re.IGNORECASE,
-    )
-    if month_match:
-        return int(month_match.group(1))
-
-    return None
-
-
-def extract_fee_multiplier(text: str) -> float | None:
-    numeric_match = re.search(
-        r"\b(\d+(?:\.\d+)?)\s*times.{0,60}\bfees\b",
-        text,
-        flags=re.IGNORECASE | re.DOTALL,
-    )
-    if numeric_match:
-        return float(numeric_match.group(1))
-
-    word_multipliers = {
-        "one": 1.0,
-        "two": 2.0,
-        "three": 3.0,
-        "four": 4.0,
-        "five": 5.0,
-    }
-
-    word_match = re.search(
-        r"\b(one|two|three|four|five)\s*times.{0,60}\bfees\b",
-        text,
-        flags=re.IGNORECASE | re.DOTALL,
-    )
-    if word_match:
-        return word_multipliers[word_match.group(1).lower()]
-
-    return None
-
-
-def extract_jurisdiction(text: str) -> str | None:
-    patterns = [
-        r"\blaws? of the state of\s+([A-Za-z ]+?)(?:[,.]|\s+without|\s+excluding|$)",
-        r"\blaws? of\s+([A-Za-z ]+?)(?:[,.]|\s+without|\s+excluding|$)",
-    ]
-
-    for pattern in patterns:
-        match = re.search(
-            pattern,
-            text,
-            flags=re.IGNORECASE | re.DOTALL,
-        )
-        if match:
-            jurisdiction = re.sub(r"\s+", " ", match.group(1)).strip()
-            return jurisdiction
-
-    return None
-
-
-def extract_features(
-    category: str,
-    evidence: str,
-    supplied_features: dict[str, Any] | None = None,
-) -> dict[str, Any]:
-    """
-    Automatically extracts simple numerical/text features, while allowing
-    the caller to supply more reliable features.
-
-    Example supplied_features:
-        {
-            "applies_to": "our_party",
-            "duration_months": 24,
-            "jurisdiction": "New York",
-            "is_mutual": False,
-            "has_automatic_renewal": True
-        }
-    """
-    features: dict[str, Any] = {
-        "applies_to": "unknown",
-        "duration_months": None,
-        "notice_days": None,
-        "jurisdiction": None,
-        "liability_cap_fee_multiplier": None,
-        "is_mutual": None,
-        "has_automatic_renewal": None,
-        "continues_after_termination": None,
-    }
-
-    if category in {
-        "termination for convenience",
-        "notice period to terminate renewal",
-    }:
-        features["notice_days"] = extract_notice_days(evidence)
-
-    if category in {
-        "renewal term",
-        "exclusivity",
-        "non-compete",
-    }:
-        features["duration_months"] = extract_duration_months(evidence)
-
-    if category == "cap on liability":
-        features["liability_cap_fee_multiplier"] = extract_fee_multiplier(
-            evidence
-        )
-
-    if category == "governing law":
-        features["jurisdiction"] = extract_jurisdiction(evidence)
-
-    if re.search(
-        r"\b(?:each party|either party|both parties|neither party|mutual)\b",
-        evidence,
-        flags=re.IGNORECASE,
-    ):
-        features["is_mutual"] = True
-
-    if re.search(
-        r"\b(?:automatically renew|automatic renewal)\b",
-        evidence,
-        flags=re.IGNORECASE,
-    ):
-        features["has_automatic_renewal"] = True
-
-    if supplied_features:
-        # Human-reviewed or separately extracted values take precedence.
-        features.update(supplied_features)
-
-    return features
-
-
-# -------------------------------------------------------------------
-# Structured feature rules
-# -------------------------------------------------------------------
-
-def apply_feature_rules(
-    category: str,
-    features: dict[str, Any],
-    policy: dict[str, Any],
-) -> list[RuleHit]:
-    hits: list[RuleHit] = []
-
-    applies_to = features.get("applies_to", "unknown")
-    is_mutual = features.get("is_mutual")
-
-    # Directionality matters most for these categories.
-    directional_categories = {
-        "termination for convenience",
-        "anti-assignment",
-        "change of control",
-        "exclusivity",
-        "non-compete",
-        "liquidated damages",
-    }
-
-    directional_categories = {c.casefold() for c in directional_categories}
-
-    if category in directional_categories:
-        if applies_to == "our_party":
-            add_hit(
-                hits,
-                "APPLIES_TO_OUR_PARTY",
-                15,
-                "The obligation or restriction appears to apply to our party.",
-            )
-        elif applies_to == "counterparty":
-            add_hit(
-                hits,
-                "APPLIES_TO_COUNTERPARTY",
-                -5,
-                "The obligation or restriction appears to apply primarily to the counterparty.",
-            )
-        elif applies_to == "mutual" or is_mutual is True:
-            add_hit(
-                hits,
-                "MUTUAL_PROVISION",
-                -5,
-                "The provision appears to apply mutually.",
-            )
-        else:
-            add_hit(
-                hits,
-                "DIRECTION_UNCLEAR",
-                5,
-                "The affected party could not be determined reliably.",
-            )
-
-    # cap on liability
-    if category == "cap on liability":
-        multiplier = features.get("liability_cap_fee_multiplier")
-
-        if multiplier is not None:
-            maximum = policy["maximum_liability_multiplier"]
-
-            if multiplier > maximum:
-                add_hit(
-                    hits,
-                    "LOL_HIGH_MULTIPLIER",
-                    20,
-                    (
-                        f"The liability cap is {multiplier:g} times fees, "
-                        f"above the policy threshold of {maximum:g}."
-                    ),
-                )
-            elif multiplier <= 1:
-                add_hit(
-                    hits,
-                    "LOL_LOW_MULTIPLIER",
-                    -10,
-                    "The liability cap is no greater than one times fees.",
-                )
-
-    # termination for convenience
-    elif category == "termination for convenience":
-        notice_days = features.get("notice_days")
-
-        if notice_days is None:
-            add_hit(
-                hits,
-                "TFC_NOTICE_UNCLEAR",
-                10,
-                "The termination notice period could not be determined.",
-            )
-        elif notice_days < 30:
-            add_hit(
-                hits,
-                "TFC_SHORT_NOTICE",
-                15,
-                f"The termination notice period is only {notice_days} days.",
-            )
-        elif notice_days >= 30:
-            add_hit(
-                hits,
-                "TFC_REASONABLE_NOTICE",
-                -10,
-                f"The clause provides {notice_days} days' notice.",
-            )
-
-    # governing law
-    elif category == "governing law":
-        jurisdiction = features.get("jurisdiction")
-
-        preferred = {
-            item.lower()
-            for item in policy.get("preferred_jurisdictions", set())
-        }
-        acceptable = {
-            item.lower()
-            for item in policy.get("acceptable_jurisdictions", set())
-        }
-        high_risk = {
-            item.lower()
-            for item in policy.get("high_risk_jurisdictions", set())
-        }
-
-        if jurisdiction is None:
-            add_hit(
-                hits,
-                "GOV_JURISDICTION_UNKNOWN",
-                15,
-                "The governing jurisdiction could not be extracted.",
-            )
-        else:
-            normalized = jurisdiction.lower()
-
-            if normalized in preferred:
-                add_hit(
-                    hits,
-                    "GOV_PREFERRED",
-                    -10,
-                    f"{jurisdiction} is a preferred jurisdiction.",
-                )
-            elif normalized in high_risk:
-                add_hit(
-                    hits,
-                    "GOV_HIGH_RISK",
-                    40,
-                    f"{jurisdiction} is designated as high risk by policy.",
-                )
-            elif normalized not in acceptable:
-                add_hit(
-                    hits,
-                    "GOV_UNAPPROVED",
-                    25,
-                    f"{jurisdiction} is not on the approved jurisdiction list.",
-                )
-
-    # renewal term
-    elif category == "renewal term":
-        duration = features.get("duration_months")
-
-        if duration is None:
-            add_hit(
-                hits,
-                "RENEW_DURATION_UNCLEAR",
-                10,
-                "The renewal-term duration could not be determined.",
-            )
-        elif duration > 12:
-            add_hit(
-                hits,
-                "RENEW_LONG_TERM",
-                20,
-                f"The renewal term is {duration} months.",
-            )
-        elif duration <= 12:
-            add_hit(
-                hits,
-                "RENEW_SHORT_TERM",
-                -5,
-                f"The renewal term is {duration} months or less.",
-            )
-
-    # exclusivity
-    elif category == "exclusivity":
-        duration = features.get("duration_months")
-
-        if duration is None:
-            add_hit(
-                hits,
-                "EXCL_DURATION_UNCLEAR",
-                10,
-                "The duration of exclusivity could not be determined.",
-            )
-        elif duration > policy["maximum_exclusivity_months"]:
-            add_hit(
-                hits,
-                "EXCL_LONG_DURATION",
-                20,
-                f"exclusivity lasts {duration} months.",
-            )
-        elif duration <= 6:
-            add_hit(
-                hits,
-                "EXCL_SHORT_DURATION",
-                -10,
-                f"exclusivity lasts only {duration} months.",
-            )
-
-        if features.get("continues_after_termination") is True:
-            add_hit(
-                hits,
-                "EXCL_CONTINUES_AFTER_TERMINATION",
-                25,
-                "exclusivity continues after contract termination.",
-            )
-
-    # non-compete
-    elif category == "non-compete":
-        duration = features.get("duration_months")
-
-        if duration is None:
-            add_hit(
-                hits,
-                "NC_DURATION_UNCLEAR",
-                15,
-                "The duration of the non-compete could not be determined.",
-            )
-        elif duration > policy["maximum_non_compete_months"]:
-            add_hit(
-                hits,
-                "NC_LONG_DURATION",
-                25,
-                f"The non-compete lasts {duration} months.",
-            )
-        elif duration <= 6:
-            add_hit(
-                hits,
-                "NC_SHORT_DURATION",
-                -10,
-                f"The non-compete lasts only {duration} months.",
-            )
-
-    # notice period to terminate renewal
-    elif category == "notice period to terminate renewal":
-        notice_days = features.get("notice_days")
-
-        if notice_days is None:
-            add_hit(
-                hits,
-                "NOTICE_UNCLEAR",
-                20,
-                "The renewal opt-out notice period could not be determined.",
-            )
-        elif notice_days > policy["maximum_notice_days"]:
-            add_hit(
-                hits,
-                "NOTICE_OVER_POLICY_MAXIMUM",
-                30,
-                (
-                    f"The notice period is {notice_days} days, above the "
-                    f"{policy['maximum_notice_days']}-day policy threshold."
-                ),
-            )
-        elif notice_days > 60:
-            add_hit(
-                hits,
-                "NOTICE_61_TO_90",
-                20,
-                f"The renewal opt-out requires {notice_days} days' notice.",
-            )
-        elif notice_days > policy["preferred_notice_days"]:
-            add_hit(
-                hits,
-                "NOTICE_31_TO_60",
-                10,
-                f"The renewal opt-out requires {notice_days} days' notice.",
-            )
-        else:
-            add_hit(
-                hits,
-                "NOTICE_30_OR_LESS",
-                -10,
-                f"The renewal opt-out requires only {notice_days} days' notice.",
-            )
-
-    # liquidated damages
-    elif category == "liquidated damages":
-        if features.get("is_capped") is False:
-            add_hit(
-                hits,
-                "LD_UNCAPPED",
-                35,
-                "No aggregate cap on liquidated damages was identified.",
-            )
-        elif features.get("is_capped") is True:
-            add_hit(
-                hits,
-                "LD_CAPPED",
-                -15,
-                "Liquidated damages appear to have an aggregate cap.",
-            )
-
-        if features.get("has_cure_period") is False:
-            add_hit(
-                hits,
-                "LD_NO_CURE_PERIOD",
-                10,
-                "Liquidated damages may accrue without a cure period.",
-            )
-
-    return hits
-
-
 # -------------------------------------------------------------------
 # Clause scoring
 # -------------------------------------------------------------------
@@ -976,14 +503,12 @@ def score_clause(
     category: str,
     evidence: str,
     probability: float,
-    features: dict[str, Any] | None = None,
     policy: dict[str, Any] | None = None,
     confirmation_threshold: float = 0.70,
 ) -> ClauseRiskResult:
     """
     Scores a single detected clause.
 
-    `features` can contain values generated by another extraction step.
     The risk engine does not multiply legal risk by classifier probability.
     """
     if category not in CATEGORY_BASE_SCORES:
@@ -992,12 +517,6 @@ def score_clause(
     active_policy = DEFAULT_POLICY.copy()
     if policy:
         active_policy.update(policy)
-
-    extracted_features = extract_features(
-        category=category,
-        evidence=evidence,
-        supplied_features=features,
-    )
 
     score = CATEGORY_BASE_SCORES[category]
     hits: list[RuleHit] = []
@@ -1019,17 +538,6 @@ def score_clause(
                 matched_text=match.group(0),
             )
 
-    # Apply structured feature rules.
-    feature_hits = apply_feature_rules(
-        category=category,
-        features=extracted_features,
-        policy=active_policy,
-    )
-
-    for hit in feature_hits:
-        score += hit.points
-        hits.append(hit)
-
     score = max(0.0, min(100.0, score))
 
     return ClauseRiskResult(
@@ -1040,7 +548,6 @@ def score_clause(
         risk_level=risk_level(score),
         rule_hits=[asdict(hit) for hit in hits],
         needs_confirmation=probability < confirmation_threshold,
-        extracted_features=extracted_features,
     )
 
 def score_chunk(
@@ -1051,30 +558,13 @@ def score_chunk(
 ) -> list[ClauseRiskResult]:
     """
     Scores every predicted category in one chunk.
-
-    Expected chunk format:
-    {
-        "contract_id": "...",
-        "chunk_id": 12,
-        "text": "...",
-        "predictions": [
-            {
-                "category": "renewal term",
-                "probability": 0.93,
-                "features": {...}  # optional
-            }
-        ]
-    }
     """
     category_thresholds = category_thresholds or {}
 
     evidence = chunk["text"]
     results = []
 
-    for prediction in chunk["predictions"]:
-        category = prediction["category"]
-        probability = prediction["probability"]
-
+    for category, probability in zip(chunk["predicted_categories"], chunk["predicted_scores"]):
         threshold = category_thresholds.get(
             category,
             default_threshold,
@@ -1088,10 +578,9 @@ def score_chunk(
             category=category,
             evidence=evidence,
             probability=probability,
-            features=prediction.get("features"),
             policy=policy,
         )
 
         results.append(result)
 
-    return results
+    return [max(results, key=lambda x: x.substantive_score)] + results
