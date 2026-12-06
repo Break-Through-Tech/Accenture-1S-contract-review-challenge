@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Any
 
 from src.chunking import chunk_text, section_chunk_text
-from src.risk_scoring import score_chunk
+from src.risk_scoring import risk_level, score_chunk
 
 
 DEFAULT_MODEL_DIR = Path(__file__).resolve().parents[1] / "contract-category-model"
@@ -178,3 +178,49 @@ def run_pipeline(
             chunks[start + offset] = predicted
 
     return chunks
+
+
+def calculate_contract_risk(chunks: list[dict[str, Any]]) -> dict[str, Any]:
+    """Summarize pipeline results using the highest clause score in a contract.
+
+    Using the maximum avoids diluting a serious clause risk across a long
+    contract. The evidence list contains each scored clause and identifies the
+    clause or clauses that determine the overall score.
+    """
+    contract_title = next(
+        (chunk.get("contract_title") for chunk in chunks if chunk.get("contract_title")),
+        None,
+    )
+    evidence = []
+
+    for chunk in chunks:
+        for result in chunk.get("risk_results", []):
+            evidence.append({
+                "chunk_index": chunk.get("chunk_index"),
+                "paragraph_index": chunk.get("paragraph_index"),
+                "category": result["category"],
+                "score": float(result["substantive_score"]),
+                "risk_level": result["risk_level"],
+                "classification_probability": result["classification_probability"],
+                "evidence": result["evidence"],
+                "rule_hits": result["rule_hits"],
+            })
+
+    if not evidence:
+        return {
+            "contract_title": contract_title,
+            "overall_score": None,
+            "overall_risk_level": "Not assessed",
+            "evidence": [],
+        }
+
+    overall_score = max(item["score"] for item in evidence)
+    for item in evidence:
+        item["drives_overall_score"] = item["score"] == overall_score
+
+    return {
+        "contract_title": contract_title,
+        "overall_score": overall_score,
+        "overall_risk_level": risk_level(overall_score),
+        "evidence": evidence,
+    }
