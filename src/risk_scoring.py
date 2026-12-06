@@ -583,4 +583,4 @@ def score_chunk(
 
         results.append(result)
 
-    return [max(results, key=lambda x: x.substantive_score)] + results
+    return results
