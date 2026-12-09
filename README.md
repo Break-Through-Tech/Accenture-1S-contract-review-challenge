@@ -31,8 +31,6 @@
 
 ## 🏗️ **Project Overview**
 
-**Describe:**
-
 - This project is part of the Fall AI Studio portion of Break Through Tech's AI Program.
 - Our host company, Accenture is a leading global professional services company that provides a broad range of services and solutions in strategy, consulting, technology, and operations.
 - Our project helps Accenture address the bottleneck legal and procurement teams face when manually reviewing tens of thousands of contracts a year to find the small number of clauses that carry meaningful risk, enabling reviewers to prioritize which contracts to open first.
