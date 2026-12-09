@@ -2,8 +2,6 @@
 
 ### 👥 **Team Members**
 
-**Example:**
-
 | Name                 | GitHub Handle | Contribution                                                             |
 |----------------------|---------------|--------------------------------------------------------------------------|
 | Johnson Jasson       | @Jhoncho517   | Data split and class imbalance                                           |
@@ -17,11 +15,9 @@
 
 ## 🎯 **Project Highlights**
 
-**Example:**
-
 - Developed a machine learning model using Hugging Face Transformers to address classifying risk in legal contracts.
 - Achieved a macro F1 score of 0.76, an improvement from our baseline macro F1 of 0.65.
-- Generated actionable insights to inform business decisions at Accenture.
+- Built a risk layer with advisor feedback that assigns risk scores to contracts.
 
 ---
 
