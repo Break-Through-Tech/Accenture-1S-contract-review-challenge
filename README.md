@@ -127,16 +127,8 @@
 
 ## 📈 **Results & Key Findings**
 
-**You might consider describing the following (as applicable):**
-
 * Macro F1: 0.76
 * Macro recall: 0.68
-* How your model performed
-* Insights from evaluating model fairness
-
-**Potential visualizations to include:**
-
-* Confusion matrix, precision-recall curve, feature importance plot, prediction distribution, outputs from fairness or explainability tools
 
 ---
 
@@ -152,17 +144,6 @@
 ---
 
 ## 📝 **License**
-
-Specify how your project can be used by others. Choose an appropriate license and link it here (e.g., MIT, Apache 2.0). Make sure your Challenge Advisor approves of the selected license type. 
-
-**Example:**
-This project is licensed under the MIT License.
-
----
-
-## 📄 **References** (Optional but encouraged)
-
-Cite relevant papers, articles, or resources that supported your project.
 
 ---
 
