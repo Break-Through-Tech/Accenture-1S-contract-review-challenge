@@ -130,7 +130,6 @@
 * Rule-based regex risk layer
 * Used existing CUAD train/test splits, further split the validation set from the training set while ensuring no data leakage, validation set was 20% of training set
 
-
 ---
 
 ## 📈 **Results & Key Findings**
@@ -149,8 +148,6 @@
 ---
 
 ## 🚀 **Next Steps**
-
-**You might consider addressing the following (as applicable):**
 
 * Try section-aware chunking
 * Address class-imbalance in transformer classification
@@ -176,6 +173,6 @@ Cite relevant papers, articles, or resources that supported your project.
 
 ---
 
-## 🙏 **Acknowledgements** (Optional but encouraged)
+## 🙏 **Acknowledgements**
 
 Thanks to Lipika Mukherjee, our Challenge Advisor, and Julio Contreras, our AI Studio coach, for all their support!
