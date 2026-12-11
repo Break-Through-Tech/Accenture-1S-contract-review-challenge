@@ -39,7 +39,7 @@
 
 ## 📊 **Data Exploration**
 
-#### Dataset
+**Dataset**
 
 [CUAD v1](https://www.atticusprojectai.org/cuad/) (Contract Understanding Atticus Dataset) from The Atticus Project: 510 commercial contracts with 13,823 expert-annotated spans across 41 categories, in SQuAD-style JSON. We use the official contract-level split (408 train / 102 test) and used only the 408-contract train file for this exploratory data analysis.
 
@@ -50,35 +50,12 @@
 | **Size (EDA)** | 408 contracts · 41 clause categories · 11,180 annotated spans |
 | **Type** | Legal contract text with highlighted clause spans |
 
-#### Approach
+**Approach**
 
 - Category analysis: frequency, imbalance ratios, and co-occurrence (lift) across categories.
 - Length analysis: contract length in words and tokens (`bert-base-uncased`), and clause span length in words and tokens.
 - Position analysis: where priority clauses appear within a contract.
 - Priority categories (10): Cap On Liability, Termination For Convenience, Governing Law, Anti-Assignment, Change Of Control, Renewal Term, Exclusivity, Non-Compete, Notice Period To Terminate Renewal, Liquidated Damages.
-
-#### Key Insights
- 
-| Topic | Finding |
-|---|---|
-| **Imbalance** | Priority categories range from 86.8% positive (Governing Law) to 11.5% (Liquidated Damages, 7.7:1 negative-to-positive) |
-| **Length** | Median contract is 7,301 tokens, and 97.1% exceed 512 tokens, so nearly every contract must be chunked |
-| **Clause size** | Priority clauses have median spans of 27-50 words, and only 2 of 2,754 exceed 450 tokens. The risk is a clause split across a chunk boundary, not a clause that is too long |
-| **Position** | Median position runs from 0.21 (Exclusivity) to 0.83 (Governing Law), so position can be a feature but not a rule |
-| **Overlap** | All 98 Uncapped Liability contracts also have Cap On Liability, and 82.8% of its spans overlap, so it was left out of scope |
-| **Co-occurrence** | Notice Period + Renewal Term is the strongest link (lift 2.69): 99% of contracts with a Notice Period also have a Renewal Term |
-
-**Challenges**
-- Class imbalance, which will be steeper at chunk level than at contract level
-- Contracts far longer than the 512-token limit
-- Rare categories give noisy results (Liquidated Damages has only 47 positive contracts)
-- Indemnification, Confidentiality, and Dispute Resolution have no CUAD label, so the scope was revised
-
-**Assumptions**
-- A category is *positive* for a contract if at least one annotated answer exists
-- Tokens are counted with `bert-base-uncased`
-- Clause position is counted per span, so contracts with many spans weigh more
-- Metadata categories (Document Name, Parties, dates) are out of scope because they carry no risk for a reviewer
  
 #### Visualizations
 
@@ -120,6 +97,28 @@
     </td>
   </tr>
 </table>
+
+**Key Insights**
+| Topic | Finding |
+|---|---|
+| **Imbalance** | Priority categories range from 86.8% positive (Governing Law) to 11.5% (Liquidated Damages, 7.7:1 negative-to-positive) |
+| **Length** | Median contract is 7,301 tokens, and 97.1% exceed 512 tokens, so nearly every contract must be chunked |
+| **Clause size** | Priority clauses have median spans of 27-50 words, and only 2 of 2,754 exceed 450 tokens. The risk is a clause split across a chunk boundary, not a clause that is too long |
+| **Position** | Median position runs from 0.21 (Exclusivity) to 0.83 (Governing Law), so position can be a feature but not a rule |
+| **Overlap** | All 98 Uncapped Liability contracts also have Cap On Liability, and 82.8% of its spans overlap, so it was left out of scope |
+| **Co-occurrence** | Notice Period + Renewal Term is the strongest link (lift 2.69): 99% of contracts with a Notice Period also have a Renewal Term |
+
+**Challenges**
+- Class imbalance, which will be steeper at chunk level than at contract level
+- Contracts far longer than the 512-token limit
+- Rare categories give noisy results (Liquidated Damages has only 47 positive contracts)
+- Indemnification, Confidentiality, and Dispute Resolution have no CUAD label, so the scope was revised
+
+**Assumptions**
+- A category is *positive* for a contract if at least one annotated answer exists
+- Tokens are counted with `bert-base-uncased`
+- Clause position is counted per span, so contracts with many spans weigh more
+- Metadata categories (Document Name, Parties, dates) are out of scope because they carry no risk for a reviewer
 
 ---
 
