@@ -39,16 +39,87 @@
 
 ## 📊 **Data Exploration**
 
-**You might consider describing the following (as applicable):**
+#### Dataset
 
-* The dataset(s) used: origin, format, size, type of data
-* Data exploration and preprocessing approaches
-* Insights from your Exploratory Data Analysis (EDA)
-* Challenges and assumptions when working with the dataset(s)
+[CUAD v1](https://www.atticusprojectai.org/cuad/) (Contract Understanding Atticus Dataset) from The Atticus Project: 510 commercial contracts with 13,823 expert-annotated spans across 41 categories, in SQuAD-style JSON. We use the official contract-level split (408 train / 102 test) and used only the 408-contract train file for this exploratory data analysis.
 
-**Potential visualizations to include:**
+| | |
+|---|---|
+| **Origin** | Commercial legal contracts from public filings, annotated by legal experts |
+| **Format** | SQuAD-style JSON (`train_separate_questions.json`) |
+| **Size (EDA)** | 408 contracts · 41 clause categories · 11,180 annotated spans |
+| **Type** | Legal contract text with highlighted clause spans |
 
-* Plots, charts, heatmaps, feature visualizations, sample dataset images
+#### Approach
+
+- Category analysis: frequency, imbalance ratios, and co-occurrence (lift) across categories.
+- Length analysis: contract length in words and tokens (`bert-base-uncased`), and clause span length in words and tokens.
+- Position analysis: where priority clauses appear within a contract.
+- Priority categories (10): Cap On Liability, Termination For Convenience, Governing Law, Anti-Assignment, Change Of Control, Renewal Term, Exclusivity, Non-Compete, Notice Period To Terminate Renewal, Liquidated Damages.
+
+#### Key Insights
+ 
+| Topic | Finding |
+|---|---|
+| **Imbalance** | Priority categories range from 86.8% positive (Governing Law) to 11.5% (Liquidated Damages, 7.7:1 negative-to-positive) |
+| **Length** | Median contract is 7,301 tokens, and 97.1% exceed 512 tokens, so nearly every contract must be chunked |
+| **Clause size** | Priority clauses have median spans of 27-50 words, and only 2 of 2,754 exceed 450 tokens. The risk is a clause split across a chunk boundary, not a clause that is too long |
+| **Position** | Median position runs from 0.21 (Exclusivity) to 0.83 (Governing Law), so position can be a feature but not a rule |
+| **Overlap** | All 98 Uncapped Liability contracts also have Cap On Liability, and 82.8% of its spans overlap, so it was left out of scope |
+| **Co-occurrence** | Notice Period + Renewal Term is the strongest link (lift 2.69): 99% of contracts with a Notice Period also have a Renewal Term |
+
+**Challenges**
+- Class imbalance, which will be steeper at chunk level than at contract level
+- Contracts far longer than the 512-token limit
+- Rare categories give noisy results (Liquidated Damages has only 47 positive contracts)
+- Indemnification, Confidentiality, and Dispute Resolution have no CUAD label, so the scope was revised
+
+**Assumptions**
+- A category is *positive* for a contract if at least one annotated answer exists
+- Tokens are counted with `bert-base-uncased`
+- Clause position is counted per span, so contracts with many spans weigh more
+- Metadata categories (Document Name, Parties, dates) are out of scope because they carry no risk for a reviewer
+ 
+#### Visualizations
+
+<table>
+  <tr>
+    <td align="center">
+      <b>Category Frequency</b><br>
+      <img src="https://github.com/user-attachments/assets/f8010746-1471-4209-9b06-8a1ed9f67280" width="400" alt="Category frequency">
+    </td>
+    <td align="center">
+      <b>Median Clause Span Length (Words)</b><br>
+      <img src="https://github.com/user-attachments/assets/babd378e-2409-4651-bef6-7b576e0b333a" width="400" alt="Median clause span length by category">
+    </td>
+  </tr>
+</table>
+
+<table>
+  <tr>
+    <td align="center">
+      <b>Class Imbalance (Priority Categories)</b><br>
+      <img src="https://github.com/user-attachments/assets/761d933f-f4c0-40e1-9c6e-83900afb3fb0" width="400" alt="Class imbalance">
+    </td>
+    <td align="center">
+      <b>Contract Length (Tokens)</b><br>
+      <img src="https://github.com/user-attachments/assets/759a635f-d58d-47c9-860f-46faf5e8e79d" width="400" alt="Contract length in tokens">
+    </td>
+  </tr>
+</table>
+
+<table>
+  <tr>
+    <td align="center">
+      <b>Clause Position in Contract</b><br>
+      <img src="https://github.com/user-attachments/assets/e1c17fb8-5cbe-400c-ae9c-56bd0f6c4afa" width="400" alt="Clause position">
+    </td>
+    <td align="center">
+      <b>Co-Occurrence Normalized by Popularity (Lift)</b><br>
+      <img src="https://github.com/user-attachments/assets/93d13e67-134b-407b-bbbe-d0b850fade75" width="400" alt="Lift heatmap">
+    </td>
+  </tr>
+</table>
 
 ---
 
